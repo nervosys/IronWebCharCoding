@@ -200,9 +200,40 @@ def big5():
     return emit_u16("BIG5", index, "index Big5, pointer -> code point; from CP950.")
 
 
+def four_byte_pointer(b1, b2, b3, b4):
+    return (b1 - 0x81) * 12600 + (b2 - 0x30) * 1260 + (b3 - 0x81) * 10 + b4 - 0x30
+
+
+def gb18030_xml_ranges(path):
+    """The algorithmic BMP ranges from ICU's CharMapML file, as pointer -> cp.
+
+    ICU's .ucm leaves these out ("handled algorithmically"); its XML spells
+    them out as <range> elements. The ranges are the same in GB 18030-2000 and
+    -2005; the one 2005 change inside them (pointer 7457) is an explicit entry
+    in the 2005 .ucm, applied on top by the caller.
+    """
+    rx = re.compile(
+        r'<range uFirst="([0-9A-F]+)" uLast="([0-9A-F]+)"\s+bFirst="([0-9A-F ]+)" bLast="([0-9A-F ]+)"'
+    )
+    mapping = {}
+    for m in rx.finditer(path.read_text(encoding="utf-8")):
+        first, last = int(m.group(1), 16), int(m.group(2), 16)
+        if last > 0xFFFF:
+            continue  # the supplementary range is algorithmic in the standard itself
+        p_first = four_byte_pointer(*(int(b, 16) for b in m.group(3).split()))
+        p_last = four_byte_pointer(*(int(b, 16) for b in m.group(4).split()))
+        if p_last - p_first != last - first:
+            raise SystemExit(f"gb18030 range U+{first:04X}..U+{last:04X}: lengths disagree")
+        for i in range(last - first + 1):
+            mapping[p_first + i] = first + i
+    if not mapping:
+        raise SystemExit("no <range> elements found in the gb18030 XML")
+    return mapping
+
+
 def gb18030():
     two = [0] * (126 * 190)
-    four = []
+    four = gb18030_xml_ranges(DATA / "icu/gb-18030-2000.xml")
     for raw, cp, precision in ucm_pairs(DATA / "icu/gb-18030-2005.ucm"):
         if precision not in (0, 3):  # 1 = encode-only fallback
             continue
@@ -211,27 +242,40 @@ def gb18030():
             offset = 0x40 if trail < 0x7F else 0x41
             put(two, (lead - 0x81) * 190 + trail - offset, cp, "gb18030 two-byte", 0x10FFFF)
         elif len(raw) == 4 and cp <= 0xFFFF:
-            b1, b2, b3, b4 = raw
-            pointer = (b1 - 0x81) * 12600 + (b2 - 0x30) * 1260 + (b3 - 0x81) * 10 + b4 - 0x30
-            four.append((pointer, cp))
-    four.sort()
+            four[four_byte_pointer(*raw)] = cp  # 2005's explicit entries win
+    # One code point, one four-byte pointer: a code point now mapped in two
+    # bytes (U+1E3F in 2005) must not also keep its old four-byte home.
+    two_byte = {cp for cp in two if cp}
+    seen = {}
+    for pointer in sorted(four):
+        cp = four[pointer]
+        if cp in two_byte and cp != 0xE7C7:
+            del four[pointer]
+            continue
+        if cp in seen:
+            raise SystemExit(f"gb18030: U+{cp:04X} at pointers {seen[cp]} and {pointer}")
+        seen[cp] = pointer
     ranges = []
-    for pointer, cp in four:
+    for pointer, cp in sorted(four.items()):
         if ranges and pointer - ranges[-1][2] == 1 and cp - ranges[-1][3] == 1:
             ranges[-1][2], ranges[-1][3] = pointer, cp
         else:
             ranges.append([pointer, cp, pointer, cp])
     while two and two[-1] == 0:
         two.pop()
+    covered = sum(r[2] - r[0] + 1 for r in ranges)
     return (
         emit_u16("GB18030", two, "index gb18030, pointer -> code point; from ICU gb-18030-2005.", "u32")
         + "\n"
         + emit_pairs(
             "GB18030_RANGES",
             [(r[0], r[1]) for r in ranges],
-            "index gb18030 ranges: (first pointer, first code point) of each run of\n"
-            "/// consecutive four-byte BMP mappings; from ICU gb-18030-2005.",
+            f"index gb18030 ranges: (first pointer, first code point) of each run of\n"
+            f"/// consecutive four-byte BMP mappings ({covered} mappings in all); from ICU's\n"
+            f"/// gb-18030-2000.xml <range> elements with gb-18030-2005.ucm applied on top.",
         )
+        + "\n/// The last pointer any run covers; beyond it (to 39419) nothing is mapped.\n"
+        f"pub const GB18030_RANGES_END: u32 = {ranges[-1][2]};\n"
     )
 
 
@@ -246,7 +290,7 @@ FILES = {
     "euc_kr.rs": lambda: multi_byte("euc_kr", "VENDORS/MICSFT/WINDOWS/CP949.TXT", euc_kr()),
     "big5.rs": lambda: multi_byte("big5", "VENDORS/MICSFT/WINDOWS/CP950.TXT", big5()),
     "gb18030.rs": lambda: (
-        HEADER.format(sources="via ICU's icu-data, charset/data/ucm/gb-18030-2005.ucm")
+        HEADER.format(sources="via ICU's icu-data: charset/data/ucm/gb-18030-2005.ucm and charset/data/xml/gb-18030-2000.xml")
         + "\n"
         + gb18030()
     ),
