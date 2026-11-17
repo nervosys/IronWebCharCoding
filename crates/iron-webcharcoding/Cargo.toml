@@ -1,0 +1,14 @@
+[package]
+name = "iron-webcharcoding"
+description = "The WHATWG Encoding Standard's decoders and encoders, with index tables built from Unicode and ICU data"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["encoding", "charset", "whatwg", "shift_jis", "gbk"]
+categories = ["encoding", "internationalization"]
+
+[lints]
+workspace = true

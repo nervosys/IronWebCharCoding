@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/iron-webcharcoding"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+# The code is MIT OR Apache-2.0; the generated index tables derive from
+# Unicode Consortium and ICU mapping data under the Unicode License v3.
+license = "(MIT OR Apache-2.0) AND Unicode-3.0"
+repository = "https://github.com/nervosys/IronWebCharCoding"
+authors = ["Nervosys"]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
