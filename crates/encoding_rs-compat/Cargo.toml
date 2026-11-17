@@ -1,0 +1,19 @@
+[package]
+# Named for the crate it stands in for, so that a dependent's
+# `[patch.crates-io] encoding_rs = ...` can swap it in without the crates that
+# depend on encoding_rs knowing. The build metadata marks it as this stand-in.
+name = "encoding_rs"
+version = "0.8.44+ironwebcharcoding"
+description = "encoding_rs-compatible facade over IronWebCharCoding, for [patch.crates-io]"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+iron-webcharcoding = { path = "../iron-webcharcoding" }
+
+[lints]
+workspace = true
