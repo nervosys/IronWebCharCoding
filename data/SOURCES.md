@@ -17,13 +17,15 @@ project) under the **Unicode License v3** (`../LICENSE-UNICODE`;
 | `unicode/micsft/CP932.TXT` | same | index jis0208 (Shift_JIS, EUC-JP, ISO-2022-JP) |
 | `unicode/micsft/CP936.TXT` | same | not used by the generator; kept for comparison with GBK |
 | `unicode/micsft/CP949.TXT` | same | index EUC-KR |
-| `unicode/micsft/CP950.TXT` | same | index Big5 |
+| `unicode/micsft/CP950.TXT` | same | not used by the generator; kept for comparison with Big5 |
 | `unicode/misc/CP866.TXT` | <https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/PC/> | IBM866 |
 | `unicode/misc/KOI8-R.TXT`, `KOI8-U.TXT` | <https://www.unicode.org/Public/MAPPINGS/VENDORS/MISC/> | KOI8-R, KOI8-U |
 | `unicode/iso8859/8859-*.TXT` | <https://www.unicode.org/Public/MAPPINGS/ISO8859/> | ISO-8859-2 … ISO-8859-16 |
 | `unicode/apple/ROMAN.TXT`, `CYRILLIC.TXT` | <https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/> | macintosh, x-mac-cyrillic |
 | `unicode/eastasia/JIS0208.TXT`, `JIS0212.TXT` | <https://www.unicode.org/Public/MAPPINGS/OBSOLETE/EASTASIA/JIS/> | index jis0212 (JIS0208.TXT kept for comparison) |
-| `icu/gb-18030-2005.ucm` | <https://github.com/unicode-org/icu-data/tree/main/charset/data/ucm> | index gb18030 and index gb18030 ranges |
+| `icu/gb-18030-2005.ucm` | <https://github.com/unicode-org/icu-data/tree/main/charset/data/ucm> | index gb18030; explicit four-byte entries of index gb18030 ranges |
+| `icu/gb-18030-2000.xml` | <https://github.com/unicode-org/icu-data/tree/main/charset/data/xml> | the 14 algorithmic four-byte BMP runs (`<range>` elements), which the .ucm omits |
+| `icu/ibm-1375_P100-2008.ucm` | <https://github.com/unicode-org/icu-data/tree/main/charset/data/ucm> | index Big5 (Big5-HKSCS:2008, private-use mappings dropped) |
 
 ## How a vendor table becomes an index
 
@@ -34,9 +36,18 @@ byte sequences, so a table entry lands exactly where the algorithm will look:
 - Shift_JIS (from CP932): `(lead − (lead < 0xA0 ? 0x81 : 0xC1)) × 188 + trail − (trail < 0x7F ? 0x40 : 0x41)`
 - JIS X 0212: `(row − 0x21) × 94 + cell − 0x21`
 - EUC-KR (from CP949): `(lead − 0x81) × 190 + trail − 0x41`
-- Big5 (from CP950): `(lead − 0x81) × 157 + trail − (trail < 0x7F ? 0x40 : 0x62)`
+- Big5 (from ICU's Big5-HKSCS): `(lead − 0x81) × 157 + trail − (trail < 0x7F ? 0x40 : 0x62)`
 - gb18030, two bytes: `(lead − 0x81) × 190 + trail − (trail < 0x7F ? 0x40 : 0x41)`
 - gb18030, four bytes: `(b1 − 0x81) × 12600 + (b2 − 0x30) × 1260 + (b3 − 0x81) × 10 + b4 − 0x30`, compressed into runs of consecutive mappings
+
+Two rules are applied on top of the data, both stated in the generator: the
+undefined 0x80–0x9F positions of the Windows code pages decode to the C1
+control of the same value, as Windows does; and no multi-byte sequence may
+decode to ASCII (JIS0212.TXT's 0x2237 TILDE becomes U+FF5E).
+
+`tools/compare_whatwg.py` measures the result against WHATWG's indexes, read
+from a directory outside the repository; [`../DEVIATIONS.md`](../DEVIATIONS.md)
+records what it found.
 
 The labels in `src/labels.rs` are written by hand, not generated from WHATWG's
 `encodings.json`. They are the names in common use for each encoding, many of

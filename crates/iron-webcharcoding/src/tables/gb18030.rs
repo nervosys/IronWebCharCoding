@@ -4,7 +4,7 @@
 // (via ICU's icu-data: charset/data/ucm/gb-18030-2005.ucm and charset/data/xml/gb-18030-2000.xml) under the Unicode License v3; see LICENSE-UNICODE.
 
 /// index gb18030, pointer -> code point; from ICU gb-18030-2005.
-pub static GB18030: [u32; 23940] =[
+pub static GB18030: [u32; 23940] = [
     0x04E02, 0x04E04, 0x04E05, 0x04E06, 0x04E0F, 0x04E12, 0x04E17, 0x04E1F, 0x04E20, 0x04E21, 0x04E23, 0x04E26,
     0x04E29, 0x04E2E, 0x04E2F, 0x04E31, 0x04E33, 0x04E35, 0x04E37, 0x04E3C, 0x04E40, 0x04E41, 0x04E42, 0x04E44,
     0x04E46, 0x04E4A, 0x04E51, 0x04E55, 0x04E57, 0x04E5A, 0x04E5B, 0x04E62, 0x04E63, 0x04E64, 0x04E65, 0x04E67,
@@ -2003,9 +2003,9 @@ pub static GB18030: [u32; 23940] =[
 ];
 
 /// index gb18030 ranges: (first pointer, first code point) of each run of
-/// consecutive four-byte BMP mappings (39402 mappings in all); from ICU's
+/// consecutive four-byte BMP mappings (39419 mappings in all); from ICU's
 /// gb-18030-2000.xml <range> elements with gb-18030-2005.ucm applied on top.
-pub static GB18030_RANGES: [(u32, u32); 210] = [
+pub static GB18030_RANGES: [(u32, u32); 207] = [
     (0x0, 0x0080),
     (0x24, 0x00A5),
     (0x26, 0x00A9),
@@ -2048,7 +2048,6 @@ pub static GB18030_RANGES: [(u32, u32); 210] = [
     (0x325, 0x0402),
     (0x333, 0x0450),
     (0x334, 0x0452),
-    (0x1D21, 0xE7C7),
     (0x1D22, 0x1E40),
     (0x1EF2, 0x2011),
     (0x1EF4, 0x2017),
@@ -2181,7 +2180,6 @@ pub static GB18030_RANGES: [(u32, u32); 210] = [
     (0x497E, 0x4D1A),
     (0x4A12, 0x4DAF),
     (0x4A63, 0x9FA6),
-    (0x4A79, 0x9FBC),
     (0x82BD, 0xE76C),
     (0x82BE, 0xE7C8),
     (0x82BF, 0xE7E7),
@@ -2207,7 +2205,6 @@ pub static GB18030_RANGES: [(u32, u32); 210] = [
     (0x94BB, 0xFA22),
     (0x94BC, 0xFA25),
     (0x94BE, 0xFA2A),
-    (0x98AE, 0xFE1A),
     (0x98C4, 0xFE32),
     (0x98C5, 0xFE45),
     (0x98C9, 0xFE53),

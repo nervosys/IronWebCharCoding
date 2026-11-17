@@ -72,7 +72,7 @@ def emit_u16(name, values, doc, ty="u16"):
         "    " + ", ".join(f"0x{v:0{width}X}" for v in values[i : i + 12])
         for i in range(0, len(values), 12)
     )
-    return f"/// {doc}\npub static {name}: [{ty}; {len(values)}] =[\n{body},\n];\n"
+    return f"/// {doc}\npub static {name}: [{ty}; {len(values)}] = [\n{body},\n];\n"
 
 
 def emit_pairs(name, pairs, doc):
@@ -81,6 +81,11 @@ def emit_pairs(name, pairs, doc):
 
 
 def put(index, pointer, cp, what, limit=0xFFFF):
+    if 0 < cp < 0x80 and not what.startswith("data/"):
+        # A multi-byte sequence decoding to ASCII lets bytes that a filter
+        # read as harmless arrive as `<`, `/` or `~`; the standard's indexes
+        # never do it, and neither may ours.
+        raise SystemExit(f"{what}: pointer {pointer} decodes to ASCII U+{cp:04X}")
     if not 0 < cp <= limit:
         raise SystemExit(f"{what}: code point U+{cp:X} at pointer {pointer} does not fit u16")
     if index[pointer] not in (0, cp):
@@ -169,6 +174,11 @@ def jis0212():
     index = [0] * (94 * 94)
     for code, cp in vendor_pairs(DATA / "unicode/eastasia/JIS0212.TXT"):
         row, cell = code >> 8, code & 0xFF
+        if cp < 0x80:
+            # JIS0212.TXT gives 0x2237 as U+007E TILDE; a multi-byte sequence
+            # must not decode to ASCII (see `put`), so it becomes the
+            # fullwidth form, U+FF5E.
+            cp += 0xFEE0
         put(index, (row - 0x21) * 94 + cell - 0x21, cp, "JIS0212")
     while index and index[-1] == 0:
         index.pop()
@@ -188,16 +198,29 @@ def euc_kr():
 
 
 def big5():
+    """index Big5, from ICU's Big5-HKSCS:2008 table (ibm-1375).
+
+    Private-use mappings are dropped: the standard's Big5 maps none, and
+    HKSCS's user-defined area is exactly the part of Big5 that differs from
+    system to system.
+    """
     index = [0] * (126 * 157)
-    for code, cp in vendor_pairs(DATA / "unicode/micsft/CP950.TXT"):
-        if code <= 0xFF:
-            continue
-        lead, trail = code >> 8, code & 0xFF
-        offset = 0x40 if trail < 0x7F else 0x62
-        put(index, (lead - 0x81) * 157 + trail - offset, cp, "CP950")
+    entries = ucm_pairs(DATA / "icu/ibm-1375_P100-2008.ucm")
+    # Round-trip mappings first, then decode-only fallbacks for what remains.
+    for wanted in (0, 3):
+        for raw, cp, precision in entries:
+            if precision != wanted or len(raw) != 2:
+                continue
+            if 0xE000 <= cp <= 0xF8FF or cp >= 0xF0000:
+                continue
+            lead, trail = raw
+            offset = 0x40 if trail < 0x7F else 0x62
+            pointer = (lead - 0x81) * 157 + trail - offset
+            if index[pointer] == 0:
+                put(index, pointer, cp, "Big5-HKSCS", 0x10FFFF)
     while index and index[-1] == 0:
         index.pop()
-    return emit_u16("BIG5", index, "index Big5, pointer -> code point; from CP950.")
+    return emit_u16("BIG5", index, "index Big5, pointer -> code point; from ICU ibm-1375 (Big5-HKSCS:2008).", "u32")
 
 
 def four_byte_pointer(b1, b2, b3, b4):
@@ -245,16 +268,15 @@ def gb18030():
             four[four_byte_pointer(*raw)] = cp  # 2005's explicit entries win
     # One code point, one four-byte pointer: a code point now mapped in two
     # bytes (U+1E3F in 2005) must not also keep its old four-byte home.
-    two_byte = {cp for cp in two if cp}
-    seen = {}
-    for pointer in sorted(four):
-        cp = four[pointer]
-        if cp in two_byte and cp != 0xE7C7:
-            del four[pointer]
-            continue
-        if cp in seen:
-            raise SystemExit(f"gb18030: U+{cp:04X} at pointers {seen[cp]} and {pointer}")
-        seen[cp] = pointer
+    # Pointer 7457 <-> U+E7C7 is hard-coded in the standard's algorithms in
+    # both directions, and as a table entry it would break the ascending
+    # code point order the "ranges pointer" search relies on.
+    if four.get(7457) == 0xE7C7:
+        del four[7457]
+    # Eighteen four-byte pointers (U+9FB4..9FBB, U+FE10..FE19) still decode to
+    # the characters GB 18030-2005 also gave two-byte sequences. They stay:
+    # decoding them is harmless, the encoder finds the two-byte form first,
+    # and removing them would leave holes the ranges search cannot represent.
     ranges = []
     for pointer, cp in sorted(four.items()):
         if ranges and pointer - ranges[-1][2] == 1 and cp - ranges[-1][3] == 1:
@@ -288,7 +310,11 @@ FILES = {
     "jis0208.rs": lambda: multi_byte("jis0208", "VENDORS/MICSFT/WINDOWS/CP932.TXT", jis0208()),
     "jis0212.rs": lambda: multi_byte("jis0212", "OBSOLETE/EASTASIA/JIS/JIS0212.TXT", jis0212()),
     "euc_kr.rs": lambda: multi_byte("euc_kr", "VENDORS/MICSFT/WINDOWS/CP949.TXT", euc_kr()),
-    "big5.rs": lambda: multi_byte("big5", "VENDORS/MICSFT/WINDOWS/CP950.TXT", big5()),
+    "big5.rs": lambda: (
+        HEADER.format(sources="via ICU's icu-data: charset/data/ucm/ibm-1375_P100-2008.ucm")
+        + "\n"
+        + big5()
+    ),
     "gb18030.rs": lambda: (
         HEADER.format(sources="via ICU's icu-data: charset/data/ucm/gb-18030-2005.ucm and charset/data/xml/gb-18030-2000.xml")
         + "\n"

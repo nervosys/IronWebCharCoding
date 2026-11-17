@@ -31,12 +31,11 @@ records where each table comes from and how it is converted;
 `tools/gen_tables.py` does the conversion and can verify the committed tables
 are current.
 
-The price is fidelity at the margins. Where WHATWG's tables and the vendors'
-disagree — most visibly Big5, where WHATWG includes the Hong Kong (HKSCS)
-additions and Microsoft's code page 950 does not — this crate follows the
-vendor. [`DEVIATIONS.md`](DEVIATIONS.md) lists every known difference. For
-text produced by Windows (OLE property sets, legacy CAD and Office files) the
-vendor tables are, if anything, the more faithful choice.
+The price is small. Measured against WHATWG's own indexes, 27 of the 28
+single-byte tables and the jis0208, jis0212, EUC-KR and gb18030-ranges indexes
+are identical; 167 of roughly 110,000 entries differ in all, 157 of them
+recent Big5-HKSCS additions that decode here as errors.
+[`DEVIATIONS.md`](DEVIATIONS.md) lists every one.
 
 ## Dropping in for encoding_rs
 

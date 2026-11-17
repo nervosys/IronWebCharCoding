@@ -40,7 +40,11 @@ impl EncodeHandler for SingleByteEncoder {
         let cp = c as u32;
         // 128 entries: a scan is as fast as anything smarter, and allocates
         // nothing.
-        match self.index.iter().position(|&v| v != 0 && u32::from(v) == cp) {
+        match self
+            .index
+            .iter()
+            .position(|&v| v != 0 && u32::from(v) == cp)
+        {
             Some(pointer) => {
                 out.push(0x80 + pointer as u8);
                 Encoded::Continue

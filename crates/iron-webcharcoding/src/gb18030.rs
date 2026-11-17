@@ -190,6 +190,14 @@ impl EncodeHandler for Gb18030Encoder {
             return Encoded::Error(c);
         }
         let pointer = ranges_pointer(c);
+        // The standard assumes every BMP code point without a two-byte form
+        // lands in a range. With ICU's data a handful do not (the private-use
+        // code points GB 18030-2005 displaced, and those ICU gave real
+        // characters), and the arithmetic would then name a sequence that
+        // decodes to something else. Refuse instead of writing it.
+        if ranges_code_point(pointer) != Some(c) {
+            return Encoded::Error(c);
+        }
         let b1 = pointer / (10 * 126 * 10);
         let pointer = pointer % (10 * 126 * 10);
         let b2 = pointer / (10 * 126);
@@ -398,21 +406,42 @@ mod tests {
         }
     }
 
-    /// Known gap, not a bug in this module: `GB18030_RANGES` holds only the
-    /// four-byte runs ICU's .ucm lists explicitly. ICU leaves about 32,600
-    /// BMP mappings (U+1E3E, Hangul, U+FFFF, ...) to its own algorithm, so
-    /// the table lacks them. Run with `--ignored` once the generator emits
-    /// complete ranges.
+    /// Every BMP scalar value either survives encode then decode, or is one
+    /// of the exact set the encoder must refuse. This caught a generator that took the
+    /// four-byte runs from ICU's .ucm alone, which omits the ~32,600 BMP
+    /// mappings ICU handles algorithmically.
     #[test]
-    #[ignore = "GB18030_RANGES omits ICU's algorithmic four-byte BMP runs"]
     fn bmp_round_trip_is_complete() {
+        // Code points with no sequence of their own, which the encoder must
+        // refuse rather than write as bytes that decode to something else:
+        // - U+E5E5, refused by the standard itself;
+        // - the private-use code points GB 18030-2005 displaced when it gave
+        //   their two-byte sequences real characters (U+9FB4..9FBB,
+        //   U+FE10..FE19);
+        // - the private-use code points whose two-byte sequences ICU's 2005
+        //   data maps to supplementary characters instead (see DEVIATIONS.md).
+        const REFUSED: [u32; 25] = [
+            0xE5E5, //
+            0xE78D, 0xE78E, 0xE78F, 0xE790, 0xE791, 0xE792, 0xE793, 0xE794, 0xE795, 0xE796, 0xE81E,
+            0xE826, 0xE82B, 0xE82C, 0xE832, 0xE843, 0xE854, 0xE864, //
+            0xE816, 0xE817, 0xE818, 0xE831, 0xE83B, 0xE855,
+        ];
+        let mut refused = Vec::new();
         for c in (0x80u32..=0xFFFF).filter_map(char::from_u32) {
-            if c == '\u{E5E5}' {
-                continue;
+            match encode(&c.to_string(), false) {
+                Ok(enc) => assert_eq!(decode(&enc), (c.to_string(), false), "U+{:04X}", c as u32),
+                Err(_) => refused.push(c as u32),
             }
-            let enc = encode(&c.to_string(), false).unwrap();
-            assert_eq!(decode(&enc), (c.to_string(), false), "U+{:04X}", c as u32);
         }
+        assert_eq!(
+            refused,
+            REFUSED
+                .iter()
+                .copied()
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>()
+        );
         assert_eq!(
             decode(&[0x84, 0x31, 0xA4, 0x39]),
             ("\u{FFFF}".to_string(), false)

@@ -19,7 +19,13 @@ pub(crate) struct Utf8Decoder {
 
 impl Utf8Decoder {
     pub(crate) fn new() -> Self {
-        Self { code_point: 0, bytes_seen: 0, bytes_needed: 0, lower: 0x80, upper: 0xBF }
+        Self {
+            code_point: 0,
+            bytes_seen: 0,
+            bytes_needed: 0,
+            lower: 0x80,
+            upper: 0xBF,
+        }
     }
 
     fn reset(&mut self) {

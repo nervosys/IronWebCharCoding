@@ -20,8 +20,8 @@ fn wants_last(c: char) -> bool {
 
 /// "index Big5 pointer": first/last pointer maps over pointers at or above
 /// [`MIN_ENCODE_POINTER`], built on first use.
-fn encode_maps() -> &'static (HashMap<u16, usize>, HashMap<u16, usize>) {
-    static MAPS: OnceLock<(HashMap<u16, usize>, HashMap<u16, usize>)> = OnceLock::new();
+fn encode_maps() -> &'static (HashMap<u32, usize>, HashMap<u32, usize>) {
+    static MAPS: OnceLock<(HashMap<u32, usize>, HashMap<u32, usize>)> = OnceLock::new();
     MAPS.get_or_init(|| {
         let mut first = HashMap::new();
         let mut last = HashMap::new();
@@ -36,7 +36,7 @@ fn encode_maps() -> &'static (HashMap<u16, usize>, HashMap<u16, usize>) {
 }
 
 fn index_pointer(c: char) -> Option<usize> {
-    let cp = u16::try_from(c as u32).ok()?;
+    let cp = c as u32;
     let (first, last) = encode_maps();
     if wants_last(c) {
         last.get(&cp).copied()
@@ -79,7 +79,7 @@ impl DecodeHandler for Big5Decoder {
                     1166 => return Decoded::Two('\u{00EA}', '\u{030C}'),
                     _ => {}
                 }
-                if let Some(c) = index::code_point(&BIG5, pointer) {
+                if let Some(c) = index::code_point32(&BIG5, pointer) {
                     return Decoded::One(c);
                 }
             }
@@ -221,7 +221,7 @@ mod tests {
         for c in [
             '\u{2550}', '\u{255E}', '\u{2561}', '\u{256A}', '\u{5341}', '\u{5345}',
         ] {
-            let last = BIG5.iter().rposition(|&v| u32::from(v) == c as u32);
+            let last = BIG5.iter().rposition(|&v| v == c as u32);
             if let Some(p) = last {
                 assert_eq!(
                     encode(&c.to_string()).unwrap(),
@@ -241,7 +241,7 @@ mod tests {
                 continue;
             }
             count += 1;
-            let c = char::from_u32(u32::from(cp)).unwrap();
+            let c = char::from_u32(cp).unwrap();
             let bytes = two_byte(pointer);
             let (s, errs) = decode(&bytes);
             // Pointer 5024 and above, plus any below it, decode straight.

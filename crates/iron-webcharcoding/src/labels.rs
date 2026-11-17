@@ -289,7 +289,12 @@ mod tests {
     #[test]
     fn every_label_is_lowercase_ascii() {
         for (label, _) in LABELS {
-            assert!(label.bytes().all(|b| b.is_ascii() && !b.is_ascii_uppercase()), "{label}");
+            assert!(
+                label
+                    .bytes()
+                    .all(|b| b.is_ascii() && !b.is_ascii_uppercase()),
+                "{label}"
+            );
         }
     }
 
@@ -313,7 +318,10 @@ mod tests {
     #[test]
     fn labels_are_trimmed_and_case_folded() {
         assert!(std::ptr::eq(lookup(b" \tUTF8\r\n").unwrap(), crate::UTF_8));
-        assert!(std::ptr::eq(lookup(b"Latin1").unwrap(), crate::WINDOWS_1252));
+        assert!(std::ptr::eq(
+            lookup(b"Latin1").unwrap(),
+            crate::WINDOWS_1252
+        ));
         assert!(lookup(b"utf 8").is_none());
         assert!(lookup(b"").is_none());
         assert!(lookup(&[0xFF; 40]).is_none());

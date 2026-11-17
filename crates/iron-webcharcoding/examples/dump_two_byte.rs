@@ -5,7 +5,9 @@
 use iron_webcharcoding::Encoding;
 
 fn main() {
-    let label = std::env::args().nth(1).expect("usage: dump_two_byte <label>");
+    let label = std::env::args()
+        .nth(1)
+        .expect("usage: dump_two_byte <label>");
     let encoding = Encoding::for_label(label.as_bytes()).expect("unknown label");
     let mut out = String::new();
     let mut emit = |bytes: &[u8]| {

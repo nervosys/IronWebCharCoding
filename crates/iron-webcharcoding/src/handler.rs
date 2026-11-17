@@ -39,7 +39,10 @@ impl Pushback {
     /// Put `bytes` back so that they are read next, in the order given.
     pub(crate) fn prepend(&mut self, bytes: &[u8]) {
         for &b in bytes.iter().rev() {
-            assert!(self.len < self.stack.len(), "a handler prepended more than four bytes");
+            assert!(
+                self.len < self.stack.len(),
+                "a handler prepended more than four bytes"
+            );
             self.stack[self.len] = b;
             self.len += 1;
         }
@@ -52,10 +55,6 @@ impl Pushback {
             self.len -= 1;
             Some(self.stack[self.len])
         }
-    }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.len == 0
     }
 }
 
@@ -131,7 +130,11 @@ pub(crate) fn decode_run(
         } else if last {
             None
         } else {
-            return DecodeRun { read: pos, had_errors, finished: false };
+            return DecodeRun {
+                read: pos,
+                had_errors,
+                finished: false,
+            };
         };
         match handler.handle(byte, pushback) {
             Decoded::Continue => {}
@@ -144,10 +147,22 @@ pub(crate) fn decode_run(
                 had_errors = true;
                 match on_error {
                     OnError::Replace => dst.push('\u{FFFD}'),
-                    OnError::Stop => return DecodeRun { read: pos, had_errors, finished: false },
+                    OnError::Stop => {
+                        return DecodeRun {
+                            read: pos,
+                            had_errors,
+                            finished: false,
+                        };
+                    }
                 }
             }
-            Decoded::Finished => return DecodeRun { read: pos, had_errors, finished: true },
+            Decoded::Finished => {
+                return DecodeRun {
+                    read: pos,
+                    had_errors,
+                    finished: true,
+                };
+            }
         }
     }
 }
@@ -185,7 +200,10 @@ pub(crate) fn encode_run(
             first_unmappable.get_or_insert(bad);
             match on_unmappable {
                 OnUnmappable::Stop => {
-                    return EncodeRun { read: offset + c.len_utf8(), unmappable: Some(bad) };
+                    return EncodeRun {
+                        read: offset + c.len_utf8(),
+                        unmappable: Some(bad),
+                    };
                 }
                 OnUnmappable::Html => {
                     // The reference is ASCII, which every encoder with an
@@ -203,5 +221,8 @@ pub(crate) fn encode_run(
         let end = handler.handle(None, dst);
         debug_assert_eq!(end, Encoded::Finished);
     }
-    EncodeRun { read: src.len(), unmappable: first_unmappable }
+    EncodeRun {
+        read: src.len(),
+        unmappable: first_unmappable,
+    }
 }
