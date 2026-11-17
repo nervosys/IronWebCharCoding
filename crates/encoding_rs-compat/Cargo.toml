@@ -13,7 +13,7 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-iron-webcharcoding = { path = "../iron-webcharcoding" }
+iron-webcharcoding = { version = "0.1.0", path = "../iron-webcharcoding" }
 
 [lints]
 workspace = true
